@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Application\Handler;
+
+use App\Session\Service\SessionServiceInterface;
+use App\Session\Service\TimerService;
+use App\Core\Dispatcher\WebSocketDispatcherInterface;
+use App\Core\Event\EventInterface;
+use App\Core\Handler\AbstractEventHandler;
+use App\Application\Event\SummaryResult;
+use App\SessionEventPlatform\Event\SessionStarted;
+use App\SessionEventPlatform\Event\StartSession;
+use App\Connection\ConnectionStorage;
+use React\EventLoop\Loop;
+
+class StartSessionHandler extends AbstractEventHandler
+{
+    private const DELETE_DELAY = 2;
+
+    public function __construct(
+        private WebSocketDispatcherInterface $dispatcher,
+        private ConnectionStorage $connectionStorage,
+        private SessionServiceInterface $sessionService,
+        private TimerService $timerService,
+        private int $gameStartDelay = 15
+    ) {
+    }
+
+    public function getEventClass(): string
+    {
+        return StartSession::class;
+    }
+
+    protected function process(EventInterface $event): void
+    {
+        /** @var StartSession $event */
+        $session = $this->sessionService->setStart($event->getSessionId());
+        $startAt = $session->getStartAt();
+        $delay = max(0, $startAt->getTimestamp() - time());
+
+        $this->connectionStorage->broadcastToSession($event->getSessionId(), [
+            'type' => 'countdown',
+            'payload' => [
+                'startAt' => $startAt,
+                'remainingSeconds' => round($delay)
+            ]
+        ]);
+
+        $this->timerService->add(
+            $session->getId(),
+            $delay,
+            fn () => $this->startMatch($session->getId())
+        );
+    }
+
+    private function startMatch(string $sessionId): void
+    {
+        $session = $this->sessionService->find($sessionId);
+        if ($session === null) {
+            $this->timerService->cancelAll($sessionId);
+            return;
+        }
+
+        $matchDuration = $this->gameStartDelay;
+
+        $this->connectionStorage->broadcastToSession($sessionId, [
+            'type' => 'match_started',
+            'payload' => [
+                'duration' => $matchDuration,
+            ]
+        ]);
+
+        $this->dispatcher->dispatch(new SessionStarted($sessionId));
+
+        $this->timerService->add(
+            $sessionId,
+            $matchDuration,
+            fn () => $this->endMatch($sessionId)
+        );
+    }
+
+    private function endMatch(string $sessionId): void
+    {
+        $session = $this->sessionService->find($sessionId);
+        if ($session === null) {
+            $this->timerService->cancelAll($sessionId);
+            return;
+        }
+
+        $this->connectionStorage->broadcastToSession($sessionId, [
+            'type' => 'match_ended',
+            'payload' => ['message' => 'Match ended!']
+        ]);
+
+        $this->dispatcher->dispatch(new SummaryResult($sessionId));
+
+        Loop::get()->addTimer(self::DELETE_DELAY, function () use ($sessionId) {
+            $this->sessionService->delete($sessionId);
+            $this->connectionStorage->broadcastToSession($sessionId, [
+                'type' => 'session_is_deleted',
+                'payload' => ['message' => 'Session is deleted']
+            ]);
+        });
+    }
+}

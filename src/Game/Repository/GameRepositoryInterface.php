@@ -9,4 +9,8 @@ interface GameRepositoryInterface
     public function save(Game $game): void;
 
     public function find(string $id): ?Game;
+
+    public function addPlayer(string $gameId, string $playerToken): Game;
+
+    public function removePlayer(string $gameId, string $playerToken): Game;
 }

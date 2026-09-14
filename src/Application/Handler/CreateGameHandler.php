@@ -34,7 +34,7 @@ class CreateGameHandler extends AbstractEventHandler
 
         $summaryType = $event->getSummaryType();
         $gameId = uniqid(more_entropy: true);
-        $this->gameService->createGame($gameId, $summaryType);
+        $this->gameService->createGame($gameId, $summaryType, $event->getCountOfConnections());
         $this->dispatcher->dispatch(new CreatedGame($gameId, $event->getCountOfConnections(), $event->getPlayerToken()));
     }
 }

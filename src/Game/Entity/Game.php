@@ -8,7 +8,8 @@ class Game
         private string $id,
         private string $word,
         private string $summaryType,
-        private array $players
+        private int    $maxPlayers,
+        private array  $players
     ) {
     }
 
@@ -32,12 +33,29 @@ class Game
         return $this->players;
     }
 
+    public function getMaxPlayers(): int
+    {
+        return $this->maxPlayers;
+    }
+
+    public function hasPlayer(string $playerToken): bool
+    {
+        foreach ($this->players as $player) {
+            if ($player->getId() === $playerToken) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function toArray(): array
     {
         return [
             'id' => $this->id,
             'word' => $this->word,
             'summary_type' => $this->summaryType,
+            'max_players' => $this->maxPlayers,
             'players' => array_map(fn ($player) => $player->toArray(), $this->players)
         ];
     }
@@ -61,6 +79,7 @@ class Game
             $data['id'],
             $data['word'],
             $data['summary_type'],
+            $data['max_players'],
             $players
         );
     }

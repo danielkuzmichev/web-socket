@@ -14,13 +14,14 @@ class GameService implements GameServiceInterface
     ) {
     }
 
-    public function createGame(string $id, string $summaryType): Game
+    public function createGame(string $id, string $summaryType, int $maxPlayers): Game
     {
         $sessionWord = $this->wordRepository->getRandomSessionWord();
         $game = new Game(
             $id,
             $sessionWord,
             $summaryType,
+            $maxPlayers,
             []
         );
         $this->gameRepository->save($game);
