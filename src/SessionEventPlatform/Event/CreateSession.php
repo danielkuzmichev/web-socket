@@ -11,7 +11,8 @@ class CreateSession implements EventInterface
     public function __construct(
         private string $processId,
         private int $countOfConnections,
-        private string $playerToken
+        private string $playerToken,
+        private ?string $sessionId = null,
     ) {
     }
 
@@ -28,5 +29,10 @@ class CreateSession implements EventInterface
     public function getPlayerToken(): string
     {
         return $this->playerToken;
+    }
+
+    public function getSessionId(): ?string
+    {
+        return $this->sessionId;
     }
 }

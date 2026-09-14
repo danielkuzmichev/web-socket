@@ -10,7 +10,7 @@ interface SessionServiceInterface
 {
     public function find(string $sessionId): ?Session;
 
-    public function createSession(string $processId, int $countOfConnections): mixed;
+    public function createSession(string $processId, int $countOfConnections, ?string $sessionId = null): mixed;
 
     public function joinToSession(string $playerToken, string $sessionId, ?ConnectionInterface $conn = null): void;
 

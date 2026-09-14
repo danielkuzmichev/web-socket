@@ -24,9 +24,9 @@ class SessionService implements SessionServiceInterface
         return $this->sessionRepository->find($sessionId);
     }
 
-    public function createSession(string $processId, int $countOfConnections): Session
+    public function createSession(string $processId, int $countOfConnections, ?string $sessionId = null): Session
     {
-        $sessionId = uniqid(more_entropy: true);
+        $sessionId ??= uniqid(more_entropy: true);
         $session = new Session(
             $sessionId,
             $processId,
