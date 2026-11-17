@@ -13,47 +13,79 @@ use Ratchet\WebSocket\MessageComponentInterface;
 
 class GameServer implements MessageComponentInterface
 {
+    private const LOG_NEW_CONNECTION = 'New WebSocket connection';
+    private const LOG_INCOMING_MESSAGE = 'Incoming WebSocket message';
+    private const LOG_INVALID_MESSAGE = 'Invalid WebSocket message format';
+    private const LOG_MESSAGE_HANDLING_FAILED = 'Failed to handle WebSocket message';
+    private const LOG_CONNECTION_CLOSED = 'WebSocket connection closed';
+    private const MESSAGE_INVALID_FORMAT = 'Invalid message format';
+    private const MESSAGE_PLAYER_LEFT = 'Another player left the session.';
+    private const OUTPUT_ERROR_PREFIX = 'Error: ';
+
     public function __construct(
         private WebSocketDispatcherInterface $dispatcher,
         private ConnectionStorage $connectionStorage,
         private SessionServiceInterface $sessionService,
         private LoggerInterface $logger,
+        private LoggerInterface $eventLogger,
     ) {
     }
 
     public function onOpen(ConnectionInterface $conn)
     {
-        $this->logger->info('Новое подключение', ['id' => $conn->resourceId]);
-        echo "New connection: {$conn->resourceId}\n";
+        $this->eventLogger->info(self::LOG_NEW_CONNECTION, ['id' => $conn->resourceId]);
         $this->connectionStorage->addConnection($conn);
     }
 
     public function onMessage(ConnectionInterface $from, $msg)
     {
         $data = json_decode($msg, true);
+        $payload = is_array($data['payload'] ?? null) ? $data['payload'] : [];
+        $loggedPayload = $payload;
+        unset($loggedPayload['playerToken']);
+
+        $this->eventLogger->info(self::LOG_INCOMING_MESSAGE, [
+            'connectionId' => $from->resourceId,
+            'type' => $data['type'] ?? null,
+            'payload' => $loggedPayload,
+        ]);
+
         if ($data && isset($data['payload']['playerToken'])) {
             $playerToken = $data['payload']['playerToken'];
             $this->connectionStorage->bindToken($playerToken, $from);
-            $this->dispatcher->dispatchFromArray($data);
+            try {
+                $this->dispatcher->dispatchFromArray($data);
+            } catch (\Throwable $e) {
+                $this->logger->error(self::LOG_MESSAGE_HANDLING_FAILED, [
+                    'connectionId' => $from->resourceId,
+                    'type' => $data['type'] ?? null,
+                    'payload' => $loggedPayload,
+                    'exception' => $e::class,
+                    'message' => $e->getMessage(),
+                ]);
+                throw $e;
+            }
         } else {
+            $this->logger->warning(self::LOG_INVALID_MESSAGE, [
+                'connectionId' => $from->resourceId,
+                'messageLength' => strlen((string) $msg),
+            ]);
             $from->send(json_encode([
                 'type' => 'error',
-                'payload' => ['message' => 'Invalid message format']
+                'payload' => ['message' => self::MESSAGE_INVALID_FORMAT]
             ]));
         }
     }
 
     public function onClose(ConnectionInterface $conn): void
     {
-        $this->logger->info('Отключение', ['id' => $conn->resourceId]);
-        // 1. Удаляем соединение из ConnectionStorage
+        $this->eventLogger->info(self::LOG_CONNECTION_CLOSED, ['id' => $conn->resourceId]);
+        $session = $this->sessionService->findByConnection($conn);
+        $playerToken = $this->connectionStorage->getTokenByConnection($conn);
         $this->connectionStorage->remove($conn);
 
-        // 2. Удаляем соединение из GameSessionRepository
-        $session = $this->sessionService->findByConnection($conn);
         $sessionId = $session?->getId();
         if ($sessionId !== null) {
-            $playerToken = $this->connectionStorage->getTokenByConnection($conn);
             $this->sessionService->removeConnection($sessionId, $conn);
 
             $sessionConns = $this->connectionStorage->getConnections($sessionId);
@@ -69,7 +101,7 @@ class GameServer implements MessageComponentInterface
                         $playerConn->send(json_encode([
                             'type' => 'player_left',
                             'payload' => [
-                                'message' => 'Other player left the session.',
+                                'message' => self::MESSAGE_PLAYER_LEFT,
                                 'sessionId' => $sessionId,
                                 'departedPlayer' => $playerToken,
                             ]
@@ -89,7 +121,7 @@ class GameServer implements MessageComponentInterface
                 'trace' => $e->getTrace(),
             ]
         );
-        echo "Error: {$e->getMessage()}\n";
+        echo self::OUTPUT_ERROR_PREFIX . $e->getMessage() . "\n";
         $conn->send(json_encode([
             'type' => 'error',
             'payload' => ['message' => $e->getMessage(), 'code' => $e->getCode()]

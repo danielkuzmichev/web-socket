@@ -38,7 +38,8 @@ class PlayerLeftHandler extends AbstractEventHandler
         $game->removePlayerById($playerToken);
         $this->gameRepository->save($game);
 
-        if (count($game->getPlayers()) <= 1) {
+        if (count($game->getPlayers()) === 0) {
+            $this->gameRepository->delete($gameId);
             $this->dispatcher->dispatch(new GameEmpty($sessionId, $gameId));
         }
     }

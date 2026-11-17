@@ -29,23 +29,16 @@ class TotalScoreStrategy
 
         arsort($scores);
         $result = [];
-        $place = 1;
-        $prevScore = 1;
-        $realPlace = 1;
 
+        $position = 1;
         foreach ($scores as $id => $score) {
-            if ($prevScore !== null && $score < $prevScore) {
-                $place = $realPlace;
-            }
-
             $result[$id] = [
                 'score' => $score,
-                'place' => $place,
-                'is_winner' => $place === 1
+                'place' => $position,
+                'is_winner' => $position === 1,
             ];
 
-            $prevScore = $score;
-            $realPlace++;
+            $position++;
         }
 
         return $result;

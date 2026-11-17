@@ -15,7 +15,9 @@ services:
             - '../src/Game/Entity'
             - '../src/Session/Entity'
             - '../src/SessionEventPlatform/Event'
+            - '../src/SessionEventPlatform/Handler'
             - '../src/Application/Event'
+            - '../src/Application/Handler'
             - '../src/Core/Attribute/'
 
     redis.default:
@@ -53,12 +55,13 @@ services:
         tags:
             - { name: 'app.service' }
 
-    App\SessionEventPlatform\Handler\:
-        resource: '../src/SessionEventPlatform/Handler/*'
-        tags: ['app.message_handler']
-
     App\Application\Handler\:
         resource: '../src/Application/Handler/*'
+        exclude:
+            - '../src/Application/Handler/CreateSessionHandler.php'
+        tags: ['app.message_handler']
+
+    App\SessionEventPlatform\Handler\CreateSessionHandler:
         tags: ['app.message_handler']
 
     App\Core\Dispatcher\EventDispatcher:
@@ -71,6 +74,8 @@ services:
                 - !tagged_iterator app.message_handler
     
     App\Core\Dispatcher\WebSocketDispatcherInterface: '@App\Core\Dispatcher\EventDispatcher'
+
+    App\Redis\RedisClientInterface: '@redis.default'
 
     App\Connection\ConnectionStorageInterface: '@App\Connection\ConnectionStorage'
 
@@ -85,5 +90,6 @@ services:
             $dispatcher: '@App\Core\Dispatcher\WebSocketDispatcherInterface'
             $connectionStorage: '@App\Connection\ConnectionStorage'
             $logger: '@websocket.logger'
+            $eventLogger: '@websocket.event_logger'
 
     App\Game\Repository\GameRepositoryInterface: '@App\Application\Repository\Redis\Game\RedisGameRepository'

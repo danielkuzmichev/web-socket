@@ -13,4 +13,6 @@ interface GameRepositoryInterface
     public function addPlayer(string $gameId, string $playerToken): Game;
 
     public function removePlayer(string $gameId, string $playerToken): Game;
+
+    public function delete(string $id): void;
 }

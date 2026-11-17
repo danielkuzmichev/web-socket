@@ -9,6 +9,7 @@ use App\Application\Event\GameSummaryReady;
 use App\Application\Event\SummaryResult;
 use App\Game\Repository\GameRepositoryInterface;
 use App\Game\Service\Scoring\SummaryService;
+use App\Redis\RedisClientInterface;
 use App\Session\Repository\SessionRepositoryInterface;
 
 class SummaryResultHandler extends AbstractEventHandler
@@ -17,7 +18,8 @@ class SummaryResultHandler extends AbstractEventHandler
         private SessionRepositoryInterface $sessionRepository,
         private GameRepositoryInterface $gameRepository,
         private SummaryService $summaryService,
-        private WebSocketDispatcherInterface $dispatcher
+        private WebSocketDispatcherInterface $dispatcher,
+        private ?RedisClientInterface $redis = null,
     ) {
     }
 
@@ -34,6 +36,11 @@ class SummaryResultHandler extends AbstractEventHandler
         $game = $this->gameRepository->find($session->getProcessId());
         $summary = $this->summaryService->summarize($game);
 
+        if ($this->redis !== null) {
+            $this->redis->set("game_result:{$game->getId()}", json_encode($summary, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        }
+
+        $this->gameRepository->delete($game->getId());
         $this->dispatcher->dispatch(new GameSummaryReady($sessionId, $summary));
     }
 }

@@ -13,6 +13,8 @@ use App\Core\Exception\DuplicateException;
 
 class CreateGameHandler extends AbstractEventHandler
 {
+    private const DEFAULT_DURATION_SECONDS = 60;
+
     public function __construct(
         private SessionServiceInterface $sessionService,
         private GameServiceInterface $gameService,
@@ -34,7 +36,12 @@ class CreateGameHandler extends AbstractEventHandler
 
         $summaryType = $event->getSummaryType();
         $gameId = uniqid(more_entropy: true);
-        $this->gameService->createGame($gameId, $summaryType, $event->getCountOfConnections());
+        $this->gameService->createGame(
+            $gameId,
+            $summaryType,
+            $event->getCountOfConnections(),
+            self::DEFAULT_DURATION_SECONDS,
+        );
         $this->dispatcher->dispatch(new CreatedGame($gameId, $event->getCountOfConnections(), $event->getPlayerToken()));
     }
 }

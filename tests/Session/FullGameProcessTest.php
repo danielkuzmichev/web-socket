@@ -8,6 +8,77 @@ use ReflectionClass;
 
 class FullGameProcessTest extends BaseWebSocketTestCase
 {
+    public function testStartSessionUsesConfiguredGameDuration(): void
+    {
+        $session = new \App\Session\Entity\Session(
+            'session-1',
+            'game-1',
+            new \DateTime('now'),
+            null,
+            2,
+            []
+        );
+
+        $sessionService = $this->createMock(\App\Session\Service\SessionServiceInterface::class);
+        $sessionService->method('setStart')->with('session-1')->willReturn($session);
+        $sessionService->method('find')->with('session-1')->willReturn($session);
+
+        $game = new \App\Game\Entity\Game('game-1', 'кошка', 'total_score', 2, 90, []);
+        $gameRepository = $this->createMock(\App\Game\Repository\GameRepositoryInterface::class);
+        $gameRepository->method('find')->with('game-1')->willReturn($game);
+
+        $dispatcher = $this->createMock(\App\Core\Dispatcher\WebSocketDispatcherInterface::class);
+        $messages = [];
+        $connectionStorage = new class($messages) extends \App\Connection\ConnectionStorage {
+            /** @var array<int, array<string, mixed>> */
+            private $messages;
+
+            public function __construct(array &$messages)
+            {
+                $this->messages = &$messages;
+            }
+
+            public function broadcastToSession(string $sessionId, array $message): void
+            {
+                $this->messages[] = ['sessionId' => $sessionId, 'message' => $message];
+            }
+        };
+
+        $timers = [];
+        $timerService = $this->createMock(\App\Session\Service\TimerService::class);
+        $timerService->method('add')->willReturnCallback(function (string $sessionId, float $delay, callable $callback, bool $periodic = false) use (&$timers) {
+            $timers[] = ['sessionId' => $sessionId, 'delay' => $delay, 'callback' => $callback, 'periodic' => $periodic];
+        });
+
+        $handler = new \App\SessionEventPlatform\Handler\StartSessionHandler(
+            $dispatcher,
+            $connectionStorage,
+            $sessionService,
+            $timerService,
+            $gameRepository
+        );
+
+        $handler->handle(new \App\SessionEventPlatform\Event\StartSession('session-1'));
+
+        $this->assertNotEmpty($timers);
+
+        $startCallback = $timers[0]['callback'];
+        $startCallback();
+
+        $this->assertNotEmpty($messages);
+
+        $startedMessage = null;
+        foreach ($messages as $message) {
+            if (($message['message']['type'] ?? null) === 'match_started') {
+                $startedMessage = $message;
+                break;
+            }
+        }
+
+        $this->assertNotNull($startedMessage);
+        $this->assertSame(90, $startedMessage['message']['payload']['duration']);
+    }
+
     public function testFullGameProcess()
     {
         // 1. Первый игрок создает игру

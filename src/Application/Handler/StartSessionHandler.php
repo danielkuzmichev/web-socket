@@ -8,6 +8,7 @@ use App\Core\Dispatcher\WebSocketDispatcherInterface;
 use App\Core\Event\EventInterface;
 use App\Core\Handler\AbstractEventHandler;
 use App\Application\Event\SummaryResult;
+use App\Game\Repository\GameRepositoryInterface;
 use App\SessionEventPlatform\Event\SessionStarted;
 use App\SessionEventPlatform\Event\StartSession;
 use App\Connection\ConnectionStorage;
@@ -22,7 +23,7 @@ class StartSessionHandler extends AbstractEventHandler
         private ConnectionStorage $connectionStorage,
         private SessionServiceInterface $sessionService,
         private TimerService $timerService,
-        private int $gameStartDelay = 15
+        private GameRepositoryInterface $gameRepository,
     ) {
     }
 
@@ -61,7 +62,8 @@ class StartSessionHandler extends AbstractEventHandler
             return;
         }
 
-        $matchDuration = $this->gameStartDelay;
+        $game = $this->gameRepository->find($session->getProcessId());
+        $matchDuration = $game?->getDurationSeconds() ?? 60;
 
         $this->connectionStorage->broadcastToSession($sessionId, [
             'type' => 'match_started',
@@ -96,6 +98,11 @@ class StartSessionHandler extends AbstractEventHandler
 
         Loop::get()->addTimer(self::DELETE_DELAY, function () use ($sessionId) {
             $this->sessionService->delete($sessionId);
+
+            foreach ($this->connectionStorage->getConnections($sessionId) as $connection) {
+                $connection->close();
+            }
+
             $this->connectionStorage->broadcastToSession($sessionId, [
                 'type' => 'session_is_deleted',
                 'payload' => ['message' => 'Session is deleted']
