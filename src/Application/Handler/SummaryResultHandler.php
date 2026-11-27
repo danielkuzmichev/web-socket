@@ -36,6 +36,12 @@ class SummaryResultHandler extends AbstractEventHandler
         $game = $this->gameRepository->find($session->getProcessId());
         $summary = $this->summaryService->summarize($game);
 
+        foreach ($game->getPlayers() as $player) {
+            if (isset($summary[$player->getId()])) {
+                $summary[$player->getId()]['nickname'] = $player->getNickname();
+            }
+        }
+
         if ($this->redis !== null) {
             $this->redis->set("game_result:{$game->getId()}", json_encode($summary, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
         }

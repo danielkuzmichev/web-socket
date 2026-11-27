@@ -26,6 +26,7 @@ class NotifyPlayerOnWordRejectedHandler extends AbstractEventHandler
             'type' => 'word_result',
             'payload' => [
                 'message' => $event->getMessage(),
+                'word' => $event->getWord(),
             ],
         ]);
     }

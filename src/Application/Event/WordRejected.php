@@ -11,7 +11,8 @@ class WordRejected implements EventInterface
     public function __construct(
         private string $sessionId,
         private string $playerToken,
-        private string $message
+        private string $message,
+        private string $word = '',
     ) {
     }
 
@@ -28,5 +29,10 @@ class WordRejected implements EventInterface
     public function getMessage(): string
     {
         return $this->message;
+    }
+
+    public function getWord(): string
+    {
+        return $this->word;
     }
 }

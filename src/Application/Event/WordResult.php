@@ -13,7 +13,8 @@ class WordResult implements EventInterface
         private string $playerToken,
         private string $message,
         private ?int $score,
-        private ?int $totalScore
+        private ?int $totalScore,
+        private string $word = '',
     ) {
     }
 
@@ -40,5 +41,10 @@ class WordResult implements EventInterface
     public function getTotalScore(): ?int
     {
         return $this->totalScore;
+    }
+
+    public function getWord(): string
+    {
+        return $this->word;
     }
 }

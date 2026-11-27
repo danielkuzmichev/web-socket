@@ -32,9 +32,9 @@ class PlayerJoinedHandler extends AbstractEventHandler
             throw new NotFoundException('Game is not found');
         }
 
-        $player = new Player($playerToken);
-        $game->setPlayerByKey($playerToken, $player);
-
-        $this->gameRepository->save($game);
+        if (!$game->hasPlayer($playerToken)) {
+            $game->setPlayerByKey($playerToken, new Player($playerToken));
+            $this->gameRepository->save($game);
+        }
     }
 }

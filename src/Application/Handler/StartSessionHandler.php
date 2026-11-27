@@ -35,7 +35,10 @@ class StartSessionHandler extends AbstractEventHandler
     protected function process(EventInterface $event): void
     {
         /** @var StartSession $event */
-        $session = $this->sessionService->setStart($event->getSessionId());
+        $session = $this->sessionService->setStart(
+            $event->getSessionId(),
+            requestingPlayerToken: $event->getPlayerToken(),
+        );
         $startAt = $session->getStartAt();
         $delay = max(0, $startAt->getTimestamp() - time());
 
@@ -43,12 +46,14 @@ class StartSessionHandler extends AbstractEventHandler
             'type' => 'countdown',
             'payload' => [
                 'startAt' => $startAt,
-                'remainingSeconds' => round($delay)
+                'remainingSeconds' => round($delay),
+                'canCancel' => $session->isManualStart(),
             ]
         ]);
 
-        $this->timerService->add(
+        $this->timerService->addNamed(
             $session->getId(),
+            'start-countdown',
             $delay,
             fn () => $this->startMatch($session->getId())
         );
@@ -57,7 +62,7 @@ class StartSessionHandler extends AbstractEventHandler
     private function startMatch(string $sessionId): void
     {
         $session = $this->sessionService->find($sessionId);
-        if ($session === null) {
+        if ($session === null || $session->getStartAt() === null) {
             $this->timerService->cancelAll($sessionId);
             return;
         }
@@ -74,8 +79,9 @@ class StartSessionHandler extends AbstractEventHandler
 
         $this->dispatcher->dispatch(new SessionStarted($sessionId));
 
-        $this->timerService->add(
+        $this->timerService->addNamed(
             $sessionId,
+            'match-duration',
             $matchDuration,
             fn () => $this->endMatch($sessionId)
         );

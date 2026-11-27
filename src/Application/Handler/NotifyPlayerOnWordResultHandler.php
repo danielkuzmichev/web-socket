@@ -24,6 +24,7 @@ class NotifyPlayerOnWordResultHandler extends AbstractEventHandler
         /** @var WordResult $event */
         $payload = [
             'message' => $event->getMessage(),
+            'word' => $event->getWord(),
         ];
 
         if ($event->getScore() !== null) {

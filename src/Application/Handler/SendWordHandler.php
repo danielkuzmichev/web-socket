@@ -54,7 +54,8 @@ class SendWordHandler extends AbstractEventHandler
                 new WordRejected(
                     $sessionId,
                     $playerToken,
-                    'The letter is missing from the target word'
+                    'The letter is missing from the target word',
+                    $word,
                 )
             );
 
@@ -75,7 +76,8 @@ class SendWordHandler extends AbstractEventHandler
                 $playerToken,
                 $message,
                 $score,
-                $totalScore
+                $totalScore,
+                $word,
             )
         );
     }

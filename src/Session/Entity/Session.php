@@ -15,6 +15,8 @@ class Session
         protected ?DateTime $endAt,
         protected int $countOfConnections,
         protected array $connections = [],
+        protected ?string $ownerToken = null,
+        protected bool $manualStart = false,
     ) {
     }
 
@@ -71,6 +73,23 @@ class Session
         return $this->countOfConnections;
     }
 
+    public function getOwnerToken(): ?string
+    {
+        return $this->ownerToken;
+    }
+
+    public function isManualStart(): bool
+    {
+        return $this->manualStart;
+    }
+
+    public function setManualStart(bool $manualStart): self
+    {
+        $this->manualStart = $manualStart;
+
+        return $this;
+    }
+
     public function setCountOfConnections(int $countOfConnections): self
     {
         $this->countOfConnections = $countOfConnections;
@@ -112,7 +131,9 @@ class Session
             'startAt' => $this->startAt?->format('Y-m-d H:i:s'),
             'endAt' => $this->endAt?->format('Y-m-d H:i:s'),
             'countOfConnections' => $this->countOfConnections,
-            'connections' => $this->connections
+            'connections' => $this->connections,
+            'ownerToken' => $this->ownerToken,
+            'manualStart' => $this->manualStart,
         ];
     }
 
@@ -135,7 +156,9 @@ class Session
             isset($data['startAt']) ? new DateTime($data['startAt']) : null,
             isset($data['endAt']) ? new DateTime($data['endAt']) : null,
             $data['countOfConnections'] ?? 0,
-            $data['connections'] ?? []
+            $data['connections'] ?? [],
+            $data['ownerToken'] ?? null,
+            $data['manualStart'] ?? false,
         );
     }
 }

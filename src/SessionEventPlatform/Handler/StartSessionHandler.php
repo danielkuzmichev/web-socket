@@ -7,6 +7,8 @@ use App\Session\Service\TimerService;
 use App\Core\Dispatcher\WebSocketDispatcherInterface;
 use App\Core\Event\EventInterface;
 use App\Core\Handler\AbstractEventHandler;
+use App\Core\Exception\DomainLogicalException;
+use App\Core\Exception\NotFoundException;
 use App\Application\Event\SummaryResult;
 use App\Game\Repository\GameRepositoryInterface;
 use App\SessionEventPlatform\Event\SessionStarted;
@@ -37,6 +39,16 @@ class StartSessionHandler extends AbstractEventHandler
     public function process(EventInterface $event, ?ConnectionInterface $conn = null): void
     {
         /** @var StartSession $event */
+        $session = $this->sessionService->find($event->getSessionId());
+        if ($session === null) {
+            throw new NotFoundException('Session not found.');
+        }
+
+        $requestingPlayerToken = $event->getPlayerToken();
+        if ($requestingPlayerToken !== null && $requestingPlayerToken !== $session->getOwnerToken()) {
+            throw new DomainLogicalException('Only the game creator can start the match early.');
+        }
+
         $session = $this->sessionService->setStart($event->getSessionId());
         $startAt = $session->getStartAt();
         $delay = max(0, $startAt->getTimestamp() - time());

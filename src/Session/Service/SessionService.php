@@ -24,7 +24,7 @@ class SessionService implements SessionServiceInterface
         return $this->sessionRepository->find($sessionId);
     }
 
-    public function createSession(string $processId, int $countOfConnections, ?string $sessionId = null): Session
+    public function createSession(string $processId, int $countOfConnections, ?string $sessionId = null, ?string $ownerToken = null): Session
     {
         $sessionId ??= uniqid(more_entropy: true);
         $session = new Session(
@@ -33,7 +33,8 @@ class SessionService implements SessionServiceInterface
             null,
             null,
             $countOfConnections,
-            []
+            [],
+            $ownerToken,
         );
         $this->sessionRepository->create($session);
 
@@ -46,6 +47,9 @@ class SessionService implements SessionServiceInterface
 
         if (!$session) {
             throw new NotFoundException('Session not found.');
+        }
+        if ($session->getStartAt() !== null) {
+            throw new DomainLogicalException('Session has already started.');
         }
         if (count($session->getConnections()) === $session->getCountOfConnections()) {
             throw new DomainLogicalException('Session is full.');
@@ -66,7 +70,11 @@ class SessionService implements SessionServiceInterface
         }
     }
 
-    public function setStart(string $sessionId, ?DateTime $time = null): Session
+    public function setStart(
+        string $sessionId,
+        ?DateTime $time = null,
+        ?string $requestingPlayerToken = null,
+    ): Session
     {
         /** @var Session $session */
         $session = $this->sessionRepository->find($sessionId);
@@ -79,11 +87,52 @@ class SessionService implements SessionServiceInterface
             throw new DomainLogicalException('Cannot start empty session');
         }
 
+        if ($session->getStartAt() !== null) {
+            throw new DomainLogicalException('Session has already started.');
+        }
+
+        if ($requestingPlayerToken !== null) {
+            $ownerToken = $session->getOwnerToken() ?? array_key_first($session->getConnections());
+            if (
+                $requestingPlayerToken !== $ownerToken
+                || !array_key_exists($requestingPlayerToken, $session->getConnections())
+            ) {
+                throw new DomainLogicalException('Only the game creator can start the match early.');
+            }
+        }
+
         $startAt = $time
             ? $this->validateFutureTime($time)
             : (new DateTime())->modify('+5 seconds');
 
         $session->setStartAt($startAt);
+        $session->setManualStart($requestingPlayerToken !== null);
+        $this->sessionRepository->save($session);
+
+        return $session;
+    }
+
+    public function cancelStart(string $sessionId, string $playerToken): Session
+    {
+        $session = $this->sessionRepository->find($sessionId);
+        if ($session === null) {
+            throw new NotFoundException('Session not found.');
+        }
+
+        $startAt = $session->getStartAt();
+        if (!$session->isManualStart() || $startAt === null || $startAt <= new DateTime()) {
+            throw new DomainLogicalException('There is no cancellable countdown.');
+        }
+
+        $ownerToken = $session->getOwnerToken() ?? array_key_first($session->getConnections());
+        if (
+            $playerToken !== $ownerToken
+            || !array_key_exists($playerToken, $session->getConnections())
+        ) {
+            throw new DomainLogicalException('Only the game creator can cancel the countdown.');
+        }
+
+        $session->setStartAt(null)->setManualStart(false);
         $this->sessionRepository->save($session);
 
         return $session;

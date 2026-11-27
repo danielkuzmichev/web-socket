@@ -2,6 +2,7 @@
 
 namespace App\Connection;
 
+use App\Core\Exception\DomainLogicalException;
 use Ratchet\ConnectionInterface;
 
 class ConnectionStorage implements ConnectionStorageInterface
@@ -62,6 +63,16 @@ class ConnectionStorage implements ConnectionStorageInterface
     public function bindToken(string $playerToken, ConnectionInterface $conn): void
     {
         $resourceId = $conn->resourceId;
+        $boundResourceId = $this->tokenToId[$playerToken] ?? null;
+        if ($boundResourceId !== null && $boundResourceId !== $resourceId) {
+            throw new DomainLogicalException('Player token is already bound to another connection.');
+        }
+
+        $boundTokens = $this->idToTokens[$resourceId] ?? [];
+        if ($boundTokens !== [] && !isset($boundTokens[$playerToken])) {
+            throw new DomainLogicalException('A connection cannot use multiple player tokens.');
+        }
+
         $this->connectionsById[$resourceId] = $conn;
         $this->tokenToId[$playerToken] = $resourceId;
         $this->idToTokens[$resourceId] ??= [];

@@ -83,7 +83,6 @@ class GameServer implements MessageComponentInterface
         $session = $this->sessionService->findByConnection($conn);
         $playerToken = $this->connectionStorage->getTokenByConnection($conn);
         $this->connectionStorage->remove($conn);
-
         $sessionId = $session?->getId();
         if ($sessionId !== null) {
             $this->sessionService->removeConnection($sessionId, $conn);

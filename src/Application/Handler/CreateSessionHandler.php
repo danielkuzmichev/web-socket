@@ -36,7 +36,12 @@ class CreateSessionHandler extends AbstractEventHandler
 
         try {
             $processId = $event->getProcessId();
-            $session = $this->sessionService->createSession($processId, $event->getCountOfConnections());
+            $session = $this->sessionService->createSession(
+                $processId,
+                $event->getCountOfConnections(),
+                $event->getSessionId(),
+                $playerToken,
+            );
             $sessionId = $session->getId();
             $this->sessionService->joinToSession($playerToken, $sessionId);
         } catch (Throwable $e) {

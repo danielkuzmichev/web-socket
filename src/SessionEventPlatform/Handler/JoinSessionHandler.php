@@ -53,7 +53,10 @@ class JoinSessionHandler extends AbstractEventHandler
             ]
         ]);
 
-        if (count($session->getConnections()) === $session->getCountOfConnections()) {
+        if (
+            $session->getStartAt() === null
+            && count($session->getConnections()) === $session->getCountOfConnections()
+        ) {
             $this->startCountdown($sessionId);
         }
     }

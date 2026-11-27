@@ -10,11 +10,13 @@ interface SessionServiceInterface
 {
     public function find(string $sessionId): ?Session;
 
-    public function createSession(string $processId, int $countOfConnections, ?string $sessionId = null): mixed;
+    public function createSession(string $processId, int $countOfConnections, ?string $sessionId = null, ?string $ownerToken = null): mixed;
 
     public function joinToSession(string $playerToken, string $sessionId, ?ConnectionInterface $conn = null): void;
 
-    public function setStart(string $sessionId, ?DateTime $time = null): Session;
+    public function setStart(string $sessionId, ?DateTime $time = null, ?string $requestingPlayerToken = null): Session;
+
+    public function cancelStart(string $sessionId, string $playerToken): Session;
 
     public function delete(string $sessionId): void;
 
