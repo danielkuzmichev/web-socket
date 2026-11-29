@@ -83,6 +83,16 @@ class Session
         return $this->manualStart;
     }
 
+    public function isOwnedBy(string $playerToken): bool
+    {
+        return $this->ownerToken !== null && $this->ownerToken === $playerToken;
+    }
+
+    public function isInLobby(): bool
+    {
+        return $this->startAt === null || $this->startAt > new DateTime();
+    }
+
     public function setManualStart(bool $manualStart): self
     {
         $this->manualStart = $manualStart;

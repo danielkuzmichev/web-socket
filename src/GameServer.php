@@ -82,6 +82,10 @@ class GameServer implements MessageComponentInterface
         $this->eventLogger->info(self::LOG_CONNECTION_CLOSED, ['id' => $conn->resourceId]);
         $session = $this->sessionService->findByConnection($conn);
         $playerToken = $this->connectionStorage->getTokenByConnection($conn);
+        $ownerLeftLobby = $session !== null
+            && $playerToken !== null
+            && $session->isOwnedBy($playerToken)
+            && $session->isInLobby();
         $this->connectionStorage->remove($conn);
         $sessionId = $session?->getId();
         if ($sessionId !== null) {
@@ -94,8 +98,8 @@ class GameServer implements MessageComponentInterface
 
                 $this->dispatcher->dispatch($event);
 
-                // Уведомляем других игроков, что кто-то вышел
-                if (!empty($sessionConns)) {
+                // Остальных уже выкинули с сообщением, что админ покинул лобби.
+                if (!$ownerLeftLobby && !empty($sessionConns)) {
                     foreach ($sessionConns as $playerConn) {
                         $playerConn->send(json_encode([
                             'type' => 'player_left',
