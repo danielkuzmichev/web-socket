@@ -2,6 +2,7 @@
 
 require __DIR__ . '/../vendor/autoload.php';
 
+use App\Game\Enum\Language;
 use Predis\Client;
 
 function showProgress($current, $total, $startTime)
@@ -36,41 +37,63 @@ $redis = new Client([
 
 $redis->select(1);
 
-$file = __DIR__ . '/../data/russian_nouns.txt';
+// Пути к файлам словарей. Для языка без файла оставьте null.
+$dictionaryFiles = [
+    Language::RUSSIAN->value => __DIR__ . '/../data/russian_nouns.txt',
+    Language::ENGLISH->value => null,
+    Language::TURKISH->value => null,
+];
 
-// Считаем общее количество строк для прогресса
-$totalLines = count(file($file));
-$processed = 0;
-$startTime = time();
-
-echo "Начало импорта...\n";
-
-$handle = fopen($file, 'r');
-if (!$handle) {
-    exit("Не удалось открыть файл.\n");
-}
-
-while (($word = fgets($handle)) !== false) {
-    $word = trim(mb_strtolower($word));
-    if ($word === '') {
+foreach ($dictionaryFiles as $languageValue => $file) {
+    $language = Language::from($languageValue);
+    if (!is_string($file) || $file === '') {
+        echo "Пропуск {$language->value}: путь к словарю не указан.\n";
         continue;
     }
 
-    $firstLetter = mb_substr($word, 0, 1);
-    $redis->sadd("words:$firstLetter", $word);
-
-    if (mb_strlen($word) > 13) {
-        $redis->sadd('words:long', $word);
-    }
-
-    $processed++;
-    if ($processed % 100 === 0) { // Обновляем индикатор каждые 100 слов
-        showProgress($processed, $totalLines, $startTime);
-    }
+    importDictionary($redis, $language, $file);
 }
 
-fclose($handle);
+function importDictionary(Client $redis, Language $language, string $file): void
+{
+    if (!is_file($file)) {
+        echo "Пропуск {$language->value}: файл не найден ($file).\n";
+        return;
+    }
 
-// Финал
-showProgress($processed, $totalLines, $startTime);
-echo "\nИмпорт завершён. Обработано слов: $processed\n";
+    $totalLines = count(file($file));
+    $processed = 0;
+    $startTime = time();
+
+    echo "Начало импорта ({$language->value})...\n";
+
+    $handle = fopen($file, 'r');
+    if (!$handle) {
+        echo "Не удалось открыть файл $file.\n";
+        return;
+    }
+
+    while (($word = fgets($handle)) !== false) {
+        $word = trim(mb_strtolower($word));
+        if ($word === '') {
+            continue;
+        }
+
+        $firstLetter = mb_substr($word, 0, 1);
+        $redis->sadd($language->dictionaryKey($firstLetter), $word);
+
+        if (mb_strlen($word) > 13) {
+            $redis->sadd($language->dictionaryKey('long'), $word);
+        }
+
+        $processed++;
+        if ($processed % 100 === 0) {
+            showProgress($processed, $totalLines, $startTime);
+        }
+    }
+
+    fclose($handle);
+
+    showProgress($processed, $totalLines, $startTime);
+    echo "\nИмпорт {$language->value} завершён. Обработано слов: $processed\n";
+}

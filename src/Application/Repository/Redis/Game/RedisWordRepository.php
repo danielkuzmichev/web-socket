@@ -2,6 +2,7 @@
 
 namespace App\Application\Repository\Redis\Game;
 
+use App\Game\Enum\Language;
 use App\Game\Repository\WordRepositoryInterface;
 use App\Redis\RedisClient;
 use App\Redis\RedisRepository;
@@ -13,14 +14,18 @@ class RedisWordRepository extends RedisRepository implements WordRepositoryInter
         parent::__construct($redis, $dbIndex);
     }
 
-    public function exists(string $word): bool
+    public function exists(string $word, Language $language): bool
     {
-        $firstLetter = mb_substr(mb_strtolower($word), 0, 1);
-        return $this->redis->exists("words:$firstLetter", mb_strtolower($word));
+        $normalized = mb_strtolower($word);
+        $firstLetter = mb_substr($normalized, 0, 1);
+
+        return $this->redis->exists($language->dictionaryKey($firstLetter), $normalized);
     }
 
-    public function getRandomSessionWord(): string
+    public function getRandomSessionWord(Language $language): string
     {
-        return $this->redis->getClient()->srandmember('words:long');
+        $word = $this->redis->getClient()->srandmember($language->dictionaryKey('long'));
+
+        return is_string($word) ? $word : '';
     }
 }
