@@ -40,9 +40,15 @@ $redis->select(1);
 // Пути к файлам словарей. Для языка без файла оставьте null.
 $dictionaryFiles = [
     Language::RUSSIAN->value => __DIR__ . '/../data/russian_nouns.txt',
-    Language::ENGLISH->value => null,
-    Language::TURKISH->value => null,
+    Language::ENGLISH->value => __DIR__ . '/../data/english_nouns.txt',
+    Language::TURKISH->value => __DIR__ . '/../data/turkish_nouns.txt',
 ];
+
+$oldDictionaryKeys = $redis->keys('words:*');
+if (is_array($oldDictionaryKeys) && $oldDictionaryKeys !== []) {
+    $redis->del($oldDictionaryKeys);
+    echo 'Удалены старые данные словарей: ' . count($oldDictionaryKeys) . " ключей.\n";
+}
 
 foreach ($dictionaryFiles as $languageValue => $file) {
     $language = Language::from($languageValue);
